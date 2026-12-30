@@ -9,7 +9,7 @@ from collections import defaultdict
 from pathlib import Path
 from functools import lru_cache
 from threading import local
-from urllib.parse import urlsplit
+from urllib.parse import unquote_plus, urlsplit
 
 import cachecontrol
 import requests
@@ -47,16 +47,41 @@ def user(authorization: str = Header(default="")):
     return verify(authorization)["sub"]
 
 
+def atlas_password():
+    raw = os.environ.get("DOM_MONGO_URI", "").strip()
+    if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in ('"', "'"):
+        raw = raw[1:-1].strip()
+
+    def reject(field):
+        # Never include the URI, parser exception, or client credentials in logs.
+        print("Atlas configuration rejected:", field, flush=True)
+        raise HTTPException(503, "Brak konfiguracji oddzielnego klastra.") from None
+
+    try:
+        parts = urlsplit(raw)
+    except ValueError:
+        reject("syntax")
+    if parts.scheme != "mongodb+srv" or parts.fragment:
+        reject("URI format")
+    if (os.environ.get("DOM_ATLAS_HOST", ATLAS_HOST).strip().lower() != ATLAS_HOST
+            or parts.netloc.rsplit("@", 1)[-1].lower() != ATLAS_HOST):
+        reject("cluster")
+    if parts.username != "dom_api":
+        reject("user")
+    if parts.path not in ("", "/", "/dom_db", "/dom_db/"):
+        reject("database")
+    if not parts.password:
+        reject("missing password")
+    return unquote_plus(parts.password)
+
+
 @lru_cache
 def store():
-    uri = os.environ.get("DOM_MONGO_URI", "")
-    host = os.environ.get("DOM_ATLAS_HOST", ATLAS_HOST).strip().lower()
-    parts = urlsplit(uri)
-    if (host != ATLAS_HOST or parts.scheme != "mongodb+srv"
-            or parts.hostname != host or parts.username != "dom_api"
-            or parts.path != "/dom_db" or parts.query or parts.fragment):
-        raise HTTPException(503, "Brak konfiguracji oddzielnego klastra.")
-    client = MongoClient(uri, tls=True, authSource="admin", serverSelectionTimeoutMS=6000,
+    # Atlas may append options to a copied connection string. Never pass these
+    # options to the driver. Set the destination, user and transport here.
+    password = atlas_password()
+    client = MongoClient(f"mongodb+srv://{ATLAS_HOST}/dom_db", username="dom_api", password=password,
+                         tls=True, authSource="admin", serverSelectionTimeoutMS=6000,
                          connectTimeoutMS=6000, maxPoolSize=10, appname="DomPodReka")
     homes = client["dom_db"]["homes"]
     homes.create_index("members.uid", unique=True)
@@ -101,6 +126,7 @@ def create_app():
 
     @app.exception_handler(PyMongoError)
     async def unavailable(request: Request, exc):
+        print("Atlas unavailable:", type(exc).__name__, getattr(exc, "code", None), flush=True)
         return JSONResponse({"detail": "Baza jest chwilowo niedostępna."}, 503)
 
     @app.middleware("http")

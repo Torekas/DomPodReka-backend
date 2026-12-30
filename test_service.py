@@ -84,3 +84,35 @@ def test_no_implicit_database(monkeypatch):
     with TestClient(main.app) as c:
         assert c.get("/health").status_code==200
         assert c.get("/ready").status_code==503
+
+
+@pytest.mark.parametrize("suffix", ["/dom_db", "/", "/?appName=Cluster0", "/dom_db?retryWrites=true&w=majority"])
+def test_atlas_url_formats_keep_pinned_connection(monkeypatch, suffix):
+    seen = []
+    def connect(uri, **options):
+        seen.append((uri, options))
+        return mongomock.MongoClient()
+    monkeypatch.setattr(main, "MongoClient", connect)
+    monkeypatch.setenv("DOM_MONGO_URI", f' "mongodb+srv://dom_api:test%40value@{main.ATLAS_HOST}{suffix}" ')
+    db = main.store.__wrapped__()
+    assert db.full_name == "dom_db.homes"
+    uri, options = seen[0]
+    assert uri == f"mongodb+srv://{main.ATLAS_HOST}/dom_db"
+    assert options["tls"] and options["authSource"] == "admin"
+    assert options["username"] == "dom_api" and options["password"] == "test@value"
+
+
+@pytest.mark.parametrize("uri", [
+    "mongodb+srv://dom_api:test@wrong.invalid/dom_db",
+    f"mongodb+srv://other:test@{main.ATLAS_HOST}/dom_db",
+    f"mongodb+srv://dom_api:test@{main.ATLAS_HOST}/unrelated",
+    f"mongodb+srv://dom_api:test@{main.ATLAS_HOST}.invalid/dom_db",
+    f"mongodb+srv://dom_api@{main.ATLAS_HOST}/dom_db",
+])
+def test_wrong_atlas_settings_never_connect(monkeypatch, capsys, uri):
+    monkeypatch.setenv("DOM_MONGO_URI", uri)
+    monkeypatch.setattr(main, "MongoClient", lambda *a, **k: pytest.fail("unexpected connection"))
+    with pytest.raises(main.HTTPException) as error:
+        main.store.__wrapped__()
+    assert error.value.status_code == 503
+    assert "test" not in capsys.readouterr().out
