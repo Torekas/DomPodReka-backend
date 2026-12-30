@@ -8,7 +8,8 @@ Wymagany jest Python 3.13. W osobnym środowisku zainstaluj zależności polecen
 
 W ustawieniach **nowej usługi** podaj:
 
-- `DOM_MONGO_URI` jako sekret w formacie `mongodb+srv://dom_api:PASSWORD@HOST/dom_db`, bez opcji po znaku zapytania. Hasło musi być zakodowane do użycia w URI. Host jest przypięty do oddzielnego klastra w kodzie. Użytkownik wymaga wyłącznie roli readWrite dla dom_db. Na liście dozwolonych IP nowego projektu Atlas dodaj zakresy ruchu wychodzącego nowego serwisu.
+- `DOM_MONGO_PASSWORD` jako sekret z samym hasłem użytkownika `dom_api`, bez kodowania URL. Host, użytkownik i baza są przypięte do oddzielnego klastra w kodzie. Użytkownik wymaga wyłącznie roli readWrite dla dom_db. Na liście dozwolonych IP nowego projektu Atlas dodaj zakresy ruchu wychodzącego nowego serwisu.
+- Zamiast tego możesz podać `DOM_MONGO_URI` jako sekret w formacie `mongodb+srv://dom_api:PASSWORD@HOST/dom_db`. W tym wariancie hasło musi być zakodowane do użycia w URI. Opcje po znaku zapytania są ignorowane. Jeśli podasz obie zmienne, pierwszeństwo ma `DOM_MONGO_PASSWORD`.
 - Opcjonalnie `DOM_FCM_FILE` jako ścieżkę do pliku sekretów nowego projektu Firebase z uprawnieniami do wysyłania FCM. Bez tego powiadomienia lokalne i WebSocket nadal działają.
 
 Nie umieszczaj poświadczeń w kodzie ani w plikach kontrolowanych przez Git. Tokeny użytkowników są weryfikowane dla projektu Firebase zdefiniowanego w main.py.

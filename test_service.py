@@ -6,6 +6,18 @@ from fastapi.testclient import TestClient
 import main
 
 
+@pytest.fixture(autouse=True)
+def clear_atlas_settings(monkeypatch):
+    for key in ("DOM_MONGO_URI", "DOM_MONGO_PASSWORD", "DOM_ATLAS_HOST"):
+        monkeypatch.delenv(key, raising=False)
+
+
+def test_direct_password_does_not_change_connection(monkeypatch):
+    monkeypatch.setenv("DOM_MONGO_PASSWORD", "test@raw+%40")
+    monkeypatch.setenv("DOM_MONGO_URI", "invalid")
+    assert main.atlas_password() == "test@raw+%40"
+
+
 @pytest.fixture()
 def client(monkeypatch):
     homes = mongomock.MongoClient().dom_db.homes

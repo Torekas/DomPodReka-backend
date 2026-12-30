@@ -48,6 +48,10 @@ def user(authorization: str = Header(default="")):
 
 
 def atlas_password():
+    # A raw password avoids URI escaping. The user, host and database are fixed.
+    password = os.environ.get("DOM_MONGO_PASSWORD")
+    if password:
+        return password
     raw = os.environ.get("DOM_MONGO_URI", "").strip()
     if len(raw) >= 2 and raw[0] == raw[-1] and raw[0] in ('"', "'"):
         raw = raw[1:-1].strip()
@@ -126,7 +130,11 @@ def create_app():
 
     @app.exception_handler(PyMongoError)
     async def unavailable(request: Request, exc):
-        print("Atlas unavailable:", type(exc).__name__, getattr(exc, "code", None), flush=True)
+        detail = str(exc).casefold()
+        category = ("authentication" if "bad auth" in detail or "authentication failed" in detail
+                    else "permissions" if "not authorized" in detail or "not allowed" in detail
+                    else "connection")
+        print("Atlas unavailable:", type(exc).__name__, getattr(exc, "code", None), category, flush=True)
         return JSONResponse({"detail": "Baza jest chwilowo niedostępna."}, 503)
 
     @app.middleware("http")
