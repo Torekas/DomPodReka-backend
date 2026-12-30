@@ -8,8 +8,7 @@ Wymagany jest Python 3.13. W osobnym środowisku zainstaluj zależności polecen
 
 W ustawieniach **nowej usługi** podaj:
 
-- `DOM_ATLAS_HOST` jako samą nazwę hosta nowego klastra Atlas SRV.
-- `DOM_MONGO_URI` jako sekret w formacie `mongodb+srv://USER:PASSWORD@HOST/dom_db`, bez opcji po znaku zapytania. Dane logowania muszą być zakodowane do użycia w URI. Użytkownik wymaga wyłącznie roli readWrite dla dom_db. Na liście dozwolonych IP nowego projektu Atlas dodaj zakresy ruchu wychodzącego nowego serwisu.
+- `DOM_MONGO_URI` jako sekret w formacie `mongodb+srv://dom_api:PASSWORD@HOST/dom_db`, bez opcji po znaku zapytania. Hasło musi być zakodowane do użycia w URI. Host jest przypięty do oddzielnego klastra w kodzie. Użytkownik wymaga wyłącznie roli readWrite dla dom_db. Na liście dozwolonych IP nowego projektu Atlas dodaj zakresy ruchu wychodzącego nowego serwisu.
 - Opcjonalnie `DOM_FCM_FILE` jako ścieżkę do pliku sekretów nowego projektu Firebase z uprawnieniami do wysyłania FCM. Bez tego powiadomienia lokalne i WebSocket nadal działają.
 
 Nie umieszczaj poświadczeń w kodzie ani w plikach kontrolowanych przez Git. Tokeny użytkowników są weryfikowane dla projektu Firebase zdefiniowanego w main.py.

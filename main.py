@@ -6,7 +6,7 @@ import secrets
 import time
 import uuid
 from collections import defaultdict
-from contextlib import asynccontextmanager
+from pathlib import Path
 from functools import lru_cache
 from threading import local
 from urllib.parse import urlsplit
@@ -15,7 +15,7 @@ import cachecontrol
 import requests
 from fastapi import (BackgroundTasks, Depends, FastAPI, Header, HTTPException,
                      Request, WebSocket, WebSocketDisconnect)
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 from google.auth.transport.requests import Request as GoogleRequest
 from google.oauth2.id_token import verify_firebase_token
 from pymongo import MongoClient, ReturnDocument
@@ -25,6 +25,7 @@ from starlette.concurrency import run_in_threadpool
 from models import Device, House, Join, Nick, Save
 
 PROJECT = "dom-pod-reka-a6e544"
+ATLAS_HOST = "cluster0.dt9szhs.mongodb.net"
 _thread = local()
 
 
@@ -49,11 +50,11 @@ def user(authorization: str = Header(default="")):
 @lru_cache
 def store():
     uri = os.environ.get("DOM_MONGO_URI", "")
-    host = os.environ.get("DOM_ATLAS_HOST", "").strip().lower()
+    host = os.environ.get("DOM_ATLAS_HOST", ATLAS_HOST).strip().lower()
     parts = urlsplit(uri)
-    if (not host.endswith(".mongodb.net") or parts.scheme != "mongodb+srv"
-            or parts.hostname != host or "mojerozliczenia" in host
-            or parts.path not in ("", "/", "/dom_db") or parts.query):
+    if (host != ATLAS_HOST or parts.scheme != "mongodb+srv"
+            or parts.hostname != host or parts.username != "dom_api"
+            or parts.path != "/dom_db" or parts.query or parts.fragment):
         raise HTTPException(503, "Brak konfiguracji oddzielnego klastra.")
     client = MongoClient(uri, tls=True, authSource="admin", serverSelectionTimeoutMS=6000,
                          connectTimeoutMS=6000, maxPoolSize=10, appname="DomPodReka")
@@ -121,6 +122,10 @@ def create_app():
     @app.get("/health")
     def health():
         return {"status": "ok", "service": "dom-pod-reka"}
+
+    @app.get("/privacy")
+    def privacy():
+        return FileResponse(Path(__file__).parent / "docs" / "privacy.html", media_type="text/html")
 
     @app.get("/ready")
     def ready(db=Depends(store)):
