@@ -23,6 +23,7 @@ from pymongo.errors import DuplicateKeyError, PyMongoError
 from starlette.concurrency import run_in_threadpool
 
 from models import Device, House, Join, Nick, Save
+import medicines
 
 PROJECT = "dom-pod-reka-a6e544"
 ATLAS_HOST = "cluster0.dt9szhs.mongodb.net"
@@ -90,6 +91,7 @@ def store():
     homes = client["dom_db"]["homes"]
     homes.create_index("members.uid", unique=True)
     homes.create_index("invite", unique=True, sparse=True)
+    homes.database.medicines.create_index("owner")
     return homes
 
 
@@ -127,6 +129,7 @@ def push(devices):
 def create_app():
     watchers = defaultdict(set)
     app = FastAPI(title="Dom pod ręką", docs_url=None, redoc_url=None, openapi_url=None)
+    medicines.register(app, user, store)
 
     @app.exception_handler(PyMongoError)
     async def unavailable(request: Request, exc):
@@ -245,7 +248,8 @@ def create_app():
             raise HTTPException(400, "Użyj opcji opuszczenia domu.")
         doc = await run_in_threadpool(db.find_one_and_update,
             {"owner": uid, "members.uid": target}, {"$pull": {"members": {"uid": target},
-            "devices": {"uid": target}}, "$inc": {"revision": 1},
+            "devices": {"uid": target}, "medicineShares": {"$or": [{"owner": target}, {"viewer": target}]}},
+            "$inc": {"revision": 1},
             "$unset": {"invite": "", "expires": ""}}, return_document=ReturnDocument.AFTER)
         if not doc:
             raise HTTPException(403, "Brak dostępu.")
@@ -266,7 +270,9 @@ def create_app():
             else:
                 changes = {"$set": {"owner": remaining[0]["uid"] if doc["owner"] == uid else doc["owner"],
                                     "members": remaining},
-                           "$pull": {"devices": {"uid": uid}}, "$inc": {"revision": 1},
+                           "$pull": {"devices": {"uid": uid},
+                                     "medicineShares": {"$or": [{"owner": uid}, {"viewer": uid}]}},
+                           "$inc": {"revision": 1},
                            "$unset": {"invite": "", "expires": ""}}
                 after = db.find_one_and_update(query, changes, return_document=ReturnDocument.AFTER)
                 if after:

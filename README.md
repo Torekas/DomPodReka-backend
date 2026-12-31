@@ -16,6 +16,8 @@ Nie umieszczaj poświadczeń w kodzie ani w plikach kontrolowanych przez Git. To
 
 ## Weryfikacja
 
+Od wersji 0.2.0 ścieżka `/medicines` obsługuje prywatną apteczkę konta także bez domu. Dokumenty są w osobnej kolekcji `medicines`. Każdy zapis wymaga tokenu, a edycja, zmiana stanu dawki i usunięcie leku sprawdzają też wersję wpisu. Zgody na podgląd przechowujemy wewnątrz domu poza publicznymi polami. Po odejściu jednej z osób uprawnienie znika. Widok domownika pomija notatkę. Dzień według czasu polskiego. Serwer nie wysyła danych o lekach do FCM.
+
 `GET /health` sprawdza proces. `GET /ready` łączy się z bazą, zakłada indeksy przy pierwszym połączeniu i sprawdza dostępność MongoDB. Odpowiedź 503 oznacza brak gotowości bazy. Dane użytkownika wymagają tokenu Firebase w nagłówku Authorization Bearer.
 
 Testy w pamięci, bez Atlas i Firebase: `pip install -r requirements-test.txt`, a następnie `python -m pytest -q`. Zakres pilota obejmuje jeden dom na konto, maksymalnie 10 osób i dokument gospodarstwa do 2 MB. Zaproszenie jest jednorazowe i wygasa po godzinie.
