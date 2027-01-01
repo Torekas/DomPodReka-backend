@@ -24,6 +24,7 @@ from starlette.concurrency import run_in_threadpool
 
 from models import Device, House, Join, Nick, Save
 import medicines
+import routines
 
 PROJECT = "dom-pod-reka-a6e544"
 ATLAS_HOST = "cluster0.dt9szhs.mongodb.net"
@@ -92,6 +93,7 @@ def store():
     homes.create_index("members.uid", unique=True)
     homes.create_index("invite", unique=True, sparse=True)
     homes.database.medicines.create_index("owner")
+    homes.database.routines.create_index("owner")
     return homes
 
 
@@ -130,6 +132,17 @@ def create_app():
     watchers = defaultdict(set)
     app = FastAPI(title="Dom pod ręką", docs_url=None, redoc_url=None, openapi_url=None)
     medicines.register(app, user, store)
+    routines.register(app, user, store)
+
+    @app.delete("/account/private")
+    def delete_private(uid=Depends(user), db=Depends(store)):
+        # Account deletion includes data created by older clients. Leaving a home
+        # or deleting a single routine never calls this endpoint.
+        db.database.routines.delete_many({"owner": uid})
+        db.database.medicines.delete_many({"owner": uid})
+        db.update_one({"members.uid": uid}, {"$pull": {
+            "routineShares": {"owner": uid}, "medicineShares": {"owner": uid}}})
+        return {"ok": True}
 
     @app.exception_handler(PyMongoError)
     async def unavailable(request: Request, exc):
@@ -248,7 +261,8 @@ def create_app():
             raise HTTPException(400, "Użyj opcji opuszczenia domu.")
         doc = await run_in_threadpool(db.find_one_and_update,
             {"owner": uid, "members.uid": target}, {"$pull": {"members": {"uid": target},
-            "devices": {"uid": target}, "medicineShares": {"$or": [{"owner": target}, {"viewer": target}]}},
+            "devices": {"uid": target}, "medicineShares": {"$or": [{"owner": target}, {"viewer": target}]},
+            "routineShares": {"$or": [{"owner": target}, {"viewer": target}]}},
             "$inc": {"revision": 1},
             "$unset": {"invite": "", "expires": ""}}, return_document=ReturnDocument.AFTER)
         if not doc:
@@ -271,7 +285,8 @@ def create_app():
                 changes = {"$set": {"owner": remaining[0]["uid"] if doc["owner"] == uid else doc["owner"],
                                     "members": remaining},
                            "$pull": {"devices": {"uid": uid},
-                                     "medicineShares": {"$or": [{"owner": uid}, {"viewer": uid}]}},
+                                     "medicineShares": {"$or": [{"owner": uid}, {"viewer": uid}]},
+                                     "routineShares": {"$or": [{"owner": uid}, {"viewer": uid}]}},
                            "$inc": {"revision": 1},
                            "$unset": {"invite": "", "expires": ""}}
                 after = db.find_one_and_update(query, changes, return_document=ReturnDocument.AFTER)

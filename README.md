@@ -16,6 +16,8 @@ Nie umieszczaj poświadczeń w kodzie ani w plikach kontrolowanych przez Git. To
 
 ## Weryfikacja
 
+Wersja 0.3.0 używa `/routines` i osobnej kolekcji `routines`. Aplikacja nie pobiera danych z wersji 0.2.0. Domyślnie tylko autor ma dostęp do swojej rutyny. Uprawnienia do podglądu pojedynczych wpisów przechowujemy wewnątrz domu poza publicznymi polami i cofamy wraz z członkostwem. Podgląd nie zwraca notatki ani historii. `DELETE /account/private` służy wyłącznie do usunięcia prywatnych wpisów zalogowanego użytkownika podczas usuwania konta.
+
 Od wersji 0.2.0 ścieżka `/medicines` obsługuje prywatną apteczkę konta także bez domu. Dokumenty są w osobnej kolekcji `medicines`. Każdy zapis wymaga tokenu, a edycja, zmiana stanu dawki i usunięcie leku sprawdzają też wersję wpisu. Zgody na podgląd przechowujemy wewnątrz domu poza publicznymi polami. Po odejściu jednej z osób uprawnienie znika. Widok domownika pomija notatkę. Dzień według czasu polskiego. Serwer nie wysyła danych o lekach do FCM.
 
 `GET /health` sprawdza proces. `GET /ready` łączy się z bazą, zakłada indeksy przy pierwszym połączeniu i sprawdza dostępność MongoDB. Odpowiedź 503 oznacza brak gotowości bazy. Dane użytkownika wymagają tokenu Firebase w nagłówku Authorization Bearer.
